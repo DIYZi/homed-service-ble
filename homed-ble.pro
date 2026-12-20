@@ -3,11 +3,15 @@ include(../homed-common/homed-endpoint.pri)
 include(../homed-common/homed-parser.pri)
 
 HEADERS += \
+    adapter.h \
     ble.h \
     controller.h \
     device.h
 
 SOURCES += \
+    adapter.cpp \
     ble.cpp \
     controller.cpp \
     device.cpp
+
+QT += dbus

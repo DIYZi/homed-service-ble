@@ -1,7 +1,7 @@
 #include "ble.h"
 #include "logger.h"
 
-BLE::BLE(QSettings *config, QObject *parent) : QObject(parent), m_timer(new QTimer(this)), m_devices(new DeviceList(config, parent)), m_events(QMetaEnum::fromType <Event> ())
+BLE::BLE(QSettings *config, QObject *parent) : QObject(parent), m_timer(new QTimer(this)), m_adapter(new Adapter(config, this)), m_devices(new DeviceList(config, parent)), m_events(QMetaEnum::fromType <Event> ())
 {
     m_timeout = static_cast <quint16> (config->value("ble/join", 10).toInt());
 

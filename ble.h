@@ -2,6 +2,7 @@
 #define BLE_H
 
 #include <QMetaEnum>
+#include "adapter.h"
 #include "device.h"
 
 class BLE : public QObject
@@ -38,6 +39,7 @@ public:
 private:
 
     QTimer *m_timer;
+    Adapter *m_adapter;
     DeviceList *m_devices;
 
     QMetaEnum m_events;
