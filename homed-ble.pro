@@ -6,12 +6,14 @@ HEADERS += \
     adapter.h \
     ble.h \
     controller.h \
-    device.h
+    device.h \
+    devices/bthome.h
 
 SOURCES += \
     adapter.cpp \
     ble.cpp \
     controller.cpp \
-    device.cpp
+    device.cpp \
+    devices/bthome.cpp
 
 QT += dbus

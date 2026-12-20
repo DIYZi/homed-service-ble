@@ -14,6 +14,7 @@ Controller::Controller(const QString &configFile) : HOMEd(SERVICE_VERSION, confi
 
     connect(m_ble, &BLE::deviceEvent, this, &Controller::deviceEvent);
     connect(m_ble, &BLE::deviceUpdated, this, &Controller::deviceUpdated);
+    connect(m_ble, &BLE::endpointUpdated, this, &Controller::endpointUpdated);
 
     m_deviceDataTimer->start(UPDATE_DEVICE_DATA_INTERVAL);
     m_propertiesTimer->setSingleShot(true);
@@ -169,7 +170,6 @@ void Controller::deviceEvent(DeviceObject *device, BLE::Event event)
             remove = true;
             break;
 
-        case BLE::Event::added:
         case BLE::Event::updated:
             mqttPublish(mqttTopic("device/%1/%2").arg(serviceTopic(), m_ble->devices()->names() ? device->name() : device->address()), {{"lastSeen", device->lastSeen()}, {"status", device->availability() == Availability::Online ? "online" : "offline"}}, true);
             break;
@@ -186,6 +186,12 @@ void Controller::deviceEvent(DeviceObject *device, BLE::Event event)
 }
 
 void Controller::deviceUpdated(DeviceObject *device)
+{
+    publishExposes(device);
+    m_ble->devices()->storeDatabase(true);
+}
+
+void Controller::endpointUpdated(DeviceObject *device)
 {
     publishProperties(device);
 }

@@ -1,3 +1,4 @@
+#include "devices/bthome.h"
 #include "ble.h"
 #include "logger.h"
 
@@ -6,9 +7,17 @@ BLE::BLE(QSettings *config, QObject *parent) : QObject(parent), m_timer(new QTim
     m_timeout = static_cast <quint16> (config->value("ble/join", 10).toInt());
 
     connect(m_timer, &QTimer::timeout, this, &BLE::timeout);
+    connect(m_adapter, &Adapter::dataReceived, this, &BLE::dataReceived);
 
     m_timer->setSingleShot(true);
     m_devices->init();
+
+    for (auto it = m_devices->begin(); it != m_devices->end(); it++)
+    {
+        const Device &device = it.value();
+        connect(device.data(), &DeviceObject::deviceUpdated, this, &BLE::deviceUpdated);
+        connect(device.data(), &DeviceObject::endpointUpdated, this, &BLE::endpointUpdated);
+    }
 }
 
 BLE::~BLE(void)
@@ -92,7 +101,7 @@ void BLE::getProperties(const QString &deviceName)
     if (device.isNull() || !device->active())
         return;
 
-    emit deviceUpdated(device.data());
+    emit endpointUpdated(device.data());
 }
 
 void BLE::timeout(void)
@@ -100,4 +109,50 @@ void BLE::timeout(void)
     logInfo << "Permit join disabled by timeout";
     m_devices->setPermitJoin(false);
     m_devices->storeDatabase();
+}
+
+void BLE::dataReceived(const QString &address, const QString &uuid, const QByteArray &data)
+{
+    auto it = m_devices->find(address);
+    bool check = false;
+
+    if (it == m_devices->end() && m_devices->permitJoin())
+    {
+        QList <QString> list = {BTHOME_UUID};
+        Device device;
+
+        switch (list.indexOf(uuid))
+        {
+            case 0: device = Device(new BTHome(address, QString())); break;
+            default: break;
+        }
+
+        if (!device.isNull())
+        {
+            Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
+
+            device->endpoints().insert(endpoint->id(), endpoint);
+            it = m_devices->insert(address, device);
+
+            connect(device.data(), &DeviceObject::deviceUpdated, this, &BLE::deviceUpdated);
+            connect(device.data(), &DeviceObject::endpointUpdated, this, &BLE::endpointUpdated);
+
+            logInfo << device << "joined";
+            check = true;
+        }
+    }
+
+    if (it == m_devices->end() || !it.value()->active())
+        return;
+
+    if (it.value()->parseData(uuid, data))
+        m_devices->storeProperties();
+
+    it.value()->updateLastSeen();
+
+    if (!check)
+        return;
+
+    emit deviceEvent(it.value().data(), Event::added);
+    m_devices->storeDatabase(true);
 }

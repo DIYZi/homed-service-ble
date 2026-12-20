@@ -1,9 +1,10 @@
+#include "devices/bthome.h"
 #include "controller.h"
 #include "device.h"
 #include "expose.h"
 #include "logger.h"
 
-DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
+DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_deviceTypes(QMetaEnum::fromType <DeviceType> ()), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
 {
     QFile file(config->value("device/expose", reinterpret_cast <HOMEd*> (parent)->basePath().append("share/homed-common/expose.json")).toString());
 
@@ -81,24 +82,57 @@ void DeviceList::unserializeDevices(const QJsonArray &devices)
     for (auto it = devices.begin(); it != devices.end(); it++)
     {
         QJsonObject json = it->toObject();
-        QString address = json.value("address").toString();
+        QJsonArray exposes = json.value("exposes").toArray();
+        QString address = json.value("address").toString(), name = mqttSafe(json.value("name").toString());
         Device device;
-        Endpoint endpoint;
 
         if (address.isEmpty() || !byName(address).isNull())
             continue;
 
-        device = Device(new DeviceObject(address, mqttSafe(json.value("name").toString())));
-        endpoint = Endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
+        switch (static_cast <DeviceType> (m_deviceTypes.keyToValue(json.value("type").toString().toUtf8().constData())))
+        {
+            case DeviceType::bthome: device = Device(new BTHome(address, name)); break;
+            default: break;
+        }
 
-        device->setLastSeen(json.value("lastSeen").toInt());
-        device->setNote(json.value("note").toString());
-        device->setActive(json.value("active").toBool());
-        device->setDiscovery(json.value("discovery").toBool());
-        device->setCloud(json.value("cloud").toBool());
-        device->endpoints().insert(endpoint->id(), endpoint);
+        if (!device.isNull())
+        {
+            Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
 
-        insert(address, device);
+            device->setNote(json.value("note").toString());
+            device->setActive(json.value("active").toBool());
+            device->setDiscovery(json.value("discovery").toBool());
+            device->setCloud(json.value("cloud").toBool());
+            device->setLastSeen(json.value("lastSeen").toInt());
+            device->options() = json.value("options").toObject().toVariantMap();
+
+            for (auto it = exposes.begin(); it != exposes.end(); it++)
+            {
+                QString exposeName = it->toString(), itemName = exposeName.split('_').value(0);
+                QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
+                Expose expose;
+                int type;
+
+                if (device->options().contains(exposeName))
+                    option.insert(device->options().value(exposeName).toMap());
+                else if (device->options().contains(itemName))
+                    option.insert(device->options().value(itemName).toMap());
+
+                if (!option.isEmpty())
+                    device->options().insert(exposeName, option);
+
+                type = QMetaType::type(QString(ExposeObject::special().contains(itemName) ? itemName : option.value("type").toString()).append("Expose").toUtf8());
+
+                expose = Expose(type ? reinterpret_cast <ExposeObject*> (QMetaType::create(type)) : new ExposeObject(exposeName));
+                expose->setName(exposeName);
+                expose->setParent(endpoint.data());
+
+                endpoint->exposes().append(expose);
+            }
+
+            device->endpoints().insert(endpoint->id(), endpoint);
+            insert(address, device);
+        }
     }
 
     if (!count())
@@ -133,20 +167,58 @@ QJsonArray DeviceList::serializeDevices(void)
     for (auto it = begin(); it != end(); it++)
     {
         const Device &device = it.value();
-        QJsonObject json = {{"address", device->address()}};
+        const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
+        QJsonObject json = {{"address", device->address()}, {"type", device->type()}}, options;
+        QJsonArray exposes;
 
-        if (device->name() != device->address())
-            json.insert("name", device->name());
+        for (auto it = device->options().begin(); it != device->options().end(); it++)
+        {
+            QString expose = it.key().split('_').value(0);
+            QMap <QString, QVariant> option, map;
+            QJsonObject data;
 
-        if (device->lastSeen())
-            json.insert("lastSeen", device->lastSeen());
+            if (it.value().type() != QVariant::Map)
+            {
+                options.insert(it.key(), QJsonValue::fromVariant(it.value()));
+                continue;
+            }
 
-        if (!device->note().isEmpty())
-            json.insert("note", device->note());
+            option = m_exposeOptions.value(expose).toMap();
+            map = it.value().toMap();
+
+            for (auto it = option.begin(); it != option.end(); it++)
+                if (map.value(it.key()) == it.value())
+                    map.remove(it.key());
+
+            data = QJsonObject::fromVariantMap(map);
+
+            if (map.isEmpty() || (it.key().contains('_') && options.value(expose) == data))
+                continue;
+
+            options.insert(it.key(), data);
+        }
+
+        for (int i = 0; i < endpoint->exposes().count(); i++)
+            exposes.append(endpoint->exposes().at(i)->name());
 
         json.insert("active", device->active());
         json.insert("discovery", device->discovery());
         json.insert("cloud", device->cloud());
+
+        if (device->lastSeen())
+            json.insert("lastSeen", device->lastSeen());
+
+        if (device->name() != device->address())
+            json.insert("name", device->name());
+
+        if (!device->note().isEmpty())
+            json.insert("note", device->note());
+
+        if (!exposes.isEmpty())
+            json.insert("exposes", exposes);
+
+        if (!options.isEmpty())
+            json.insert("options", options);
 
         array.append(json);
     }

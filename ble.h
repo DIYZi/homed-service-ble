@@ -48,11 +48,13 @@ private:
 private slots:
 
     void timeout(void);
+    void dataReceived(const QString &address, const QString &uuid, const QByteArray &data);
 
 signals:
 
     void deviceEvent(DeviceObject *device, BLE::Event event);
     void deviceUpdated(DeviceObject *device);
+    void endpointUpdated(DeviceObject *device);
 
 };
 

@@ -6,6 +6,7 @@
 #define STORE_PROPERTIES_DELAY      1000
 #define STORE_PROPERTIES_INTERVAL   60000
 
+#include <QMetaEnum>
 #include "endpoint.h"
 
 class EndpointObject : public AbstractEndpointObject
@@ -26,21 +27,31 @@ private:
 
 class DeviceObject : public AbstractDeviceObject
 {
+    Q_OBJECT
 
 public:
 
     DeviceObject(const QString &address, const QString &name) :
         AbstractDeviceObject(name.isEmpty() ? address : name), m_address(address), m_lastSeen(0) {}
 
+    virtual bool parseData(const QString &uuid, const QByteArray &data) = 0;
+
+    inline QString type(void) { return m_type; }
     inline QString address(void) { return m_address; }
 
     inline qint64 lastSeen(void) { return m_lastSeen; }
     inline void setLastSeen(qint64 value) { m_lastSeen = value; }
+    inline void updateLastSeen(void) { m_lastSeen = QDateTime::currentSecsSinceEpoch(); }
 
-private:
+protected:
 
-    QString m_address;
+    QString m_type, m_address;
     qint64 m_lastSeen;
+
+signals:
+
+    void deviceUpdated(DeviceObject *device);
+    void endpointUpdated(DeviceObject *device);
 
 };
 
@@ -49,6 +60,11 @@ class DeviceList : public QObject, public QMap <QString, Device>
     Q_OBJECT
 
 public:
+
+    enum class DeviceType
+    {
+        bthome
+    };
 
     DeviceList(QSettings *config, QObject *parent);
     ~DeviceList(void);
@@ -64,10 +80,13 @@ public:
 
     Device byName(const QString &name);
 
+    Q_ENUM(DeviceType)
+
 private:
 
     QTimer *m_databaseTimer, *m_propertiesTimer;
 
+    QMetaEnum m_deviceTypes;
     QFile m_databaseFile, m_propertiesFile;
     qint64 m_propertiesTime;
     bool m_names, m_sync, m_permitJoin;

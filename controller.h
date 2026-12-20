@@ -57,6 +57,7 @@ private slots:
 
     void deviceEvent(DeviceObject *device, BLE::Event event);
     void deviceUpdated(DeviceObject *device);
+    void endpointUpdated(DeviceObject *device);
 
 };
 
