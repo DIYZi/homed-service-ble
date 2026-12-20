@@ -4,6 +4,31 @@
 #include "expose.h"
 #include "logger.h"
 
+void DeviceObject::addExpose(const QString &exposeName)
+{
+    const Endpoint &endpoint = m_endpoints.value(DEFAULT_ENDPOINT);
+    QString itemName = exposeName.split('_').value(0);
+    QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
+    Expose expose;
+    int type;
+
+    if (m_options.contains(exposeName))
+        option.insert(m_options.value(exposeName).toMap());
+    else if (m_options.contains(itemName))
+        option.insert(m_options.value(itemName).toMap());
+
+    if (!option.isEmpty())
+        m_options.insert(exposeName, option);
+
+    type = QMetaType::type(QString(ExposeObject::special().contains(itemName) ? itemName : option.value("type").toString()).append("Expose").toUtf8());
+
+    expose = Expose(type ? reinterpret_cast <ExposeObject*> (QMetaType::create(type)) : new ExposeObject(exposeName));
+    expose->setName(exposeName);
+    expose->setParent(endpoint.data());
+
+    endpoint->exposes().append(expose);
+}
+
 DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_deviceTypes(QMetaEnum::fromType <DeviceType> ()), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
 {
     QFile file(config->value("device/expose", reinterpret_cast <HOMEd*> (parent)->basePath().append("share/homed-common/expose.json")).toString());
@@ -68,6 +93,25 @@ void DeviceList::storeProperties(void)
     m_propertiesTimer->start(m_propertiesTime + STORE_PROPERTIES_INTERVAL > now ? m_propertiesTime + STORE_PROPERTIES_INTERVAL - now : STORE_PROPERTIES_DELAY);
 }
 
+Device DeviceList::create(DeviceType type, const QString &address, const QString &name)
+{
+    Device device;
+
+    switch (type)
+    {
+        case DeviceType::bthome: device = Device(new BTHome(address, name, m_exposeOptions)); break;
+        default: break;
+    }
+
+    if (!device.isNull())
+    {
+        Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
+        device->endpoints().insert(endpoint->id(), endpoint);
+    }
+
+    return device;
+}
+
 Device DeviceList::byName(const QString &name)
 {
     for (auto it = begin(); it != end(); it++)
@@ -89,48 +133,21 @@ void DeviceList::unserializeDevices(const QJsonArray &devices)
         if (address.isEmpty() || !byName(address).isNull())
             continue;
 
-        switch (static_cast <DeviceType> (m_deviceTypes.keyToValue(json.value("type").toString().toUtf8().constData())))
-        {
-            case DeviceType::bthome: device = Device(new BTHome(address, name)); break;
-            default: break;
-        }
+        device = create(static_cast <DeviceType> (m_deviceTypes.keyToValue(json.value("type").toString().toUtf8().constData())), address, name);
 
         if (!device.isNull())
         {
-            Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
-
             device->setNote(json.value("note").toString());
             device->setActive(json.value("active").toBool());
             device->setDiscovery(json.value("discovery").toBool());
             device->setCloud(json.value("cloud").toBool());
             device->setLastSeen(json.value("lastSeen").toInt());
+            device->setPassive(json.value("passive").toBool());
             device->options() = json.value("options").toObject().toVariantMap();
 
             for (auto it = exposes.begin(); it != exposes.end(); it++)
-            {
-                QString exposeName = it->toString(), itemName = exposeName.split('_').value(0);
-                QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
-                Expose expose;
-                int type;
+                device->addExpose(it->toString());
 
-                if (device->options().contains(exposeName))
-                    option.insert(device->options().value(exposeName).toMap());
-                else if (device->options().contains(itemName))
-                    option.insert(device->options().value(itemName).toMap());
-
-                if (!option.isEmpty())
-                    device->options().insert(exposeName, option);
-
-                type = QMetaType::type(QString(ExposeObject::special().contains(itemName) ? itemName : option.value("type").toString()).append("Expose").toUtf8());
-
-                expose = Expose(type ? reinterpret_cast <ExposeObject*> (QMetaType::create(type)) : new ExposeObject(exposeName));
-                expose->setName(exposeName);
-                expose->setParent(endpoint.data());
-
-                endpoint->exposes().append(expose);
-            }
-
-            device->endpoints().insert(endpoint->id(), endpoint);
             insert(address, device);
         }
     }
@@ -207,6 +224,9 @@ QJsonArray DeviceList::serializeDevices(void)
 
         if (device->lastSeen())
             json.insert("lastSeen", device->lastSeen());
+
+        if (device->passive())
+            json.insert("passive", true);
 
         if (device->name() != device->address())
             json.insert("name", device->name());

@@ -135,7 +135,7 @@ void Controller::updateDeviceData(void)
         const Device &device = it.value();
         Availability check = device->availability();
 
-        device->setAvailability(device->active() && now - device->lastSeen() <= AVAILABILITY_TIMEOUT ? Availability::Online : Availability::Offline);
+        device->setAvailability(device->active() && (device->passive() || now - device->lastSeen() <= AVAILABILITY_TIMEOUT) ? Availability::Online : Availability::Offline);
 
         if (device->availability() == check && m_lastSeen.value(device->address()) == device->lastSeen())
             continue;

@@ -6,6 +6,8 @@
 #define STORE_PROPERTIES_DELAY      1000
 #define STORE_PROPERTIES_INTERVAL   60000
 
+#define BTHOME_UUID                 "0000fcd2-0000-1000-8000-00805f9b34fb"
+
 #include <QMetaEnum>
 #include "endpoint.h"
 
@@ -31,8 +33,8 @@ class DeviceObject : public AbstractDeviceObject
 
 public:
 
-    DeviceObject(const QString &address, const QString &name) :
-        AbstractDeviceObject(name.isEmpty() ? address : name), m_address(address), m_lastSeen(0) {}
+    DeviceObject(const QString &address, const QString &name, QMap <QString, QVariant> &exposeOptions) :
+        AbstractDeviceObject(name.isEmpty() ? address : name), m_address(address), m_lastSeen(0), m_passive(false), m_exposeOptions(exposeOptions) {}
 
     virtual bool parseData(const QString &uuid, const QByteArray &data) = 0;
 
@@ -43,10 +45,18 @@ public:
     inline void setLastSeen(qint64 value) { m_lastSeen = value; }
     inline void updateLastSeen(void) { m_lastSeen = QDateTime::currentSecsSinceEpoch(); }
 
+    inline bool passive(void) { return m_passive; }
+    inline void setPassive(bool value) { m_passive = value; }
+
+    void addExpose(const QString &exposeName);
+
 protected:
 
     QString m_type, m_address;
     qint64 m_lastSeen;
+    bool m_passive;
+
+    QMap <QString, QVariant> &m_exposeOptions;
 
 signals:
 
@@ -78,6 +88,7 @@ public:
     void storeDatabase(bool sync = false);
     void storeProperties(void);
 
+    Device create(DeviceType type, const QString &address, const QString &name);
     Device byName(const QString &name);
 
     Q_ENUM(DeviceType)

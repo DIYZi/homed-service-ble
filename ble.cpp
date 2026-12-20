@@ -1,4 +1,3 @@
-#include "devices/bthome.h"
 #include "ble.h"
 #include "logger.h"
 
@@ -123,15 +122,12 @@ void BLE::dataReceived(const QString &address, const QString &uuid, const QByteA
 
         switch (list.indexOf(uuid))
         {
-            case 0: device = Device(new BTHome(address, QString())); break;
+            case 0: device = m_devices->create(DeviceList::DeviceType::bthome, address, QString()); break;
             default: break;
         }
 
         if (!device.isNull())
         {
-            Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
-
-            device->endpoints().insert(endpoint->id(), endpoint);
             it = m_devices->insert(address, device);
 
             connect(device.data(), &DeviceObject::deviceUpdated, this, &BLE::deviceUpdated);

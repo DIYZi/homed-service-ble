@@ -50,13 +50,31 @@ void Adapter::parseProperties(const QString &path, const PropertyList &propertie
 
 void Adapter::interfacesAdded(const QDBusMessage &message)
 {
-    parseProperties(message.arguments().value(0).value <QDBusObjectPath> ().path(), qdbus_cast <InterfaceList> (message.arguments().value(1)).value("org.bluez.Device1"));
+    QString path = message.arguments().value(0).value <QDBusObjectPath> ().path();
+    InterfaceList interfaces = qdbus_cast <InterfaceList> (message.arguments().value(1));
+
+    if (path == m_path && interfaces.contains("org.bluez.Adapter1"))
+    {
+        startDiscovery();
+        return;
+    }
+
+    parseProperties(path, interfaces.value("org.bluez.Device1"));
 }
 
 void Adapter::propertiesChanged(const QDBusMessage &message)
 {
-    if (message.arguments().count() < 2 || message.arguments().at(0).toString() != "org.bluez.Device1")
+    QString name = message.arguments().value(0).toString();
+    PropertyList properties = qdbus_cast <PropertyList> (message.arguments().value(1));
+
+    if (name == "org.bluez.Adapter1" && message.path() == m_path && properties.value("Powered").toBool())
+    {
+        startDiscovery();
+        return;
+    }
+
+    if (name != "org.bluez.Device1")
         return;
 
-    parseProperties(message.path(), qdbus_cast <PropertyList> (message.arguments().at(1)));
+    parseProperties(message.path(), properties);
 }
