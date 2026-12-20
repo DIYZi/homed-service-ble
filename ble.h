@@ -1,0 +1,57 @@
+#ifndef BLE_H
+#define BLE_H
+
+#include <QMetaEnum>
+#include "device.h"
+
+class BLE : public QObject
+{
+    Q_OBJECT
+
+public:
+
+    BLE(QSettings *config, QObject *parent);
+    ~BLE(void);
+
+    enum class Event
+    {
+        nameDuplicate,
+        aboutToRename,
+        added,
+        updated,
+        removed
+    };
+
+    Q_ENUM(Event)
+
+    inline DeviceList *devices(void) { return m_devices; }
+    inline const char *eventName(Event event) { return m_events.valueToKey(static_cast <int> (event)); }
+
+    void setPermitJoin(bool enabled);
+    void togglePermitJoin(void);
+
+    void updateDevice(const QString &deviceName, const QString &name, const QString &note, bool active, bool discovery, bool cloud);
+    void removeDevice(const QString &deviceName);
+
+    void getProperties(const QString &deviceName);
+
+private:
+
+    QTimer *m_timer;
+    DeviceList *m_devices;
+
+    QMetaEnum m_events;
+    quint16 m_timeout;
+
+private slots:
+
+    void timeout(void);
+
+signals:
+
+    void deviceEvent(DeviceObject *device, BLE::Event event);
+    void deviceUpdated(DeviceObject *device);
+
+};
+
+#endif
