@@ -1,5 +1,6 @@
 #include "devices/bthome.h"
 #include "devices/miscale.h"
+#include "devices/mibeacon.h"
 #include "controller.h"
 #include "device.h"
 #include "expose.h"
@@ -38,7 +39,7 @@ bool DeviceObject::addExpose(const QString &exposeName)
     return check;
 }
 
-DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_deviceTypes(QMetaEnum::fromType <DeviceType> ()), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
+DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_config(config), m_deviceTypes(QMetaEnum::fromType <DeviceType> ()), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
 {
     QFile file(config->value("device/expose", reinterpret_cast <HOMEd*> (parent)->basePath().append("share/homed-common/expose.json")).toString());
 
@@ -53,6 +54,15 @@ DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_
     {
         m_exposeOptions = QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
         file.close();
+    }
+
+    if (!m_exposeOptions.contains("impedance"))
+    {
+        QMap <QString, QVariant> option;
+        option.insert("type", "sensor");
+        option.insert("unit", QString::fromUtf8("Ω"));
+        option.insert("state", "measurement");
+        m_exposeOptions.insert("impedance", option);
     }
 
     connect(m_databaseTimer, &QTimer::timeout, this, &DeviceList::writeDatabase);
@@ -110,6 +120,16 @@ Device DeviceList::create(DeviceType type, const QString &address, const QString
     {
         case DeviceType::bthome: device = Device(new BTHome(address, name, m_exposeOptions)); break;
         case DeviceType::miscale: device = Device(new MiScale(address, name, m_exposeOptions)); break;
+
+        case DeviceType::mibeacon:
+        {
+            QString key = m_config->value(QString("mibeacon/%1").arg(address.toLower())).toString();
+
+            key.remove(':');
+            device = Device(new MiBeacon(address, name, m_exposeOptions, QByteArray::fromHex(key.toLatin1())));
+            break;
+        }
+
         default: break;
     }
 
@@ -139,20 +159,39 @@ Device DeviceList::byName(const QString &name)
 
 void DeviceList::unserializeDevices(const QJsonArray &devices)
 {
+    bool migrated = false;
+
     for (auto it = devices.begin(); it != devices.end(); it++)
     {
         QJsonObject json = it->toObject();
         QJsonArray exposes = json.value("exposes").toArray();
-        QString address = json.value("address").toString(), name = mqttSafe(json.value("name").toString());
+        QString address = json.value("address").toString(), name = mqttSafe(json.value("name").toString()), typeName = json.value("type").toString();
         Device device;
 
         if (address.isEmpty() || !byName(address).isNull())
             continue;
 
-        device = create(static_cast <DeviceType> (m_deviceTypes.keyToValue(json.value("type").toString().toUtf8().constData())), address, name);
+        int typeIndex = m_deviceTypes.keyToValue(typeName.toUtf8().constData());
+        DeviceType deviceType = DeviceType::mibeacon;
+
+        if (typeIndex >= 0)
+            deviceType = static_cast <DeviceType> (typeIndex);
+        else if (typeName.startsWith("XMTZC"))
+            deviceType = DeviceType::miscale;
+
+        device = create(deviceType, address, name);
 
         if (!device.isNull())
         {
+            if (typeIndex < 0 && !typeName.isEmpty())
+            {
+                device->setType(typeName);
+                device->setDescription(typeName);
+            }
+
+            if (!typeName.isEmpty() && typeName != device->type())
+                migrated = true;
+
             device->setNote(json.value("note").toString());
             device->setActive(json.value("active").toBool());
             device->setDiscovery(json.value("discovery").toBool());
@@ -170,6 +209,9 @@ void DeviceList::unserializeDevices(const QJsonArray &devices)
 
     if (!count())
         return;
+
+    if (migrated)
+        storeDatabase(true);
 
     logInfo << count() << "devices loaded";
 }

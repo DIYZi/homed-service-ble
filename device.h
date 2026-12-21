@@ -8,6 +8,8 @@
 
 #define SERVICE_UUID_BTHOME         "0000fcd2-0000-1000-8000-00805f9b34fb"
 #define SERVICE_UUID_MISCALE        "0000181d-0000-1000-8000-00805f9b34fb"
+#define SERVICE_UUID_MISCALE_BODY   "0000181b-0000-1000-8000-00805f9b34fb"
+#define SERVICE_UUID_MIBEACON       "0000fe95-0000-1000-8000-00805f9b34fb"
 
 #include <QMetaEnum>
 #include "endpoint.h"
@@ -40,6 +42,7 @@ public:
     virtual bool parseData(const QString &uuid, const QByteArray &data) = 0;
 
     inline QString type(void) { return m_type; }
+    inline void setType(const QString &value) { m_type = value; }
     inline QString address(void) { return m_address; }
 
     inline qint64 lastSeen(void) { return m_lastSeen; }
@@ -79,7 +82,8 @@ public:
     enum class DeviceType
     {
         bthome,
-        miscale
+        miscale,
+        mibeacon
     };
 
     DeviceList(QSettings *config, QObject *parent);
@@ -102,6 +106,7 @@ public:
 private:
 
     QTimer *m_databaseTimer, *m_propertiesTimer;
+    QSettings *m_config;
 
     QMetaEnum m_deviceTypes;
     QFile m_databaseFile, m_propertiesFile;
