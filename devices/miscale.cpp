@@ -10,11 +10,8 @@ bool MiScale::parseData(const QString &uuid, const QByteArray &data)
     if (uuid != SERVICE_UUID_MISCALE || data.length() != 10 || !(data.at(0) & 0x20))
         return false;
 
-    if (endpoint->exposes().isEmpty())
-    {
-        addExpose("weight");
+    if (addExpose("weight"))
         emit deviceUpdated(this);
-    }
 
     weight = static_cast <quint8> (data.at(1)) | static_cast <quint8> (data.at(2)) << 8;
 

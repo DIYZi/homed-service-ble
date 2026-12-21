@@ -34,7 +34,7 @@ void Controller::publishProperties(DeviceObject *device)
 {
     const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
     QList <QString> list = {"action", "event", "scene"};
-    QMap <QString, QVariant> map;
+    QMap <QString, QVariant> map = {{"rssi", device->rssi()}};
 
     if (endpoint->properties().isEmpty())
         return;

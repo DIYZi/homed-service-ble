@@ -48,7 +48,7 @@ private:
 private slots:
 
     void timeout(void);
-    void dataReceived(const QString &address, const QString &uuid, const QByteArray &data);
+    void dataReceived(const QString &address, const QString &uuid, const QByteArray &data, qint16 rssi);
 
 signals:
 

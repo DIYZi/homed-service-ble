@@ -32,19 +32,21 @@ void Adapter::startDiscovery(void)
 
 void Adapter::parseProperties(const QString &path, const PropertyList &properties)
 {
-    PropertyList serviceData = qdbus_cast <PropertyList> (properties.value("ServiceData")); // TODO: parse RSSI and publish it like linkQuality in zigbee
+    PropertyList serviceData = qdbus_cast <PropertyList> (properties.value("ServiceData"));
     QString address;
+    qint16 rssi;
 
     if (!path.startsWith(QString("%1/").arg(m_path)) || serviceData.isEmpty())
         return;
 
     address = path.mid(path.lastIndexOf('/') + 5).replace('_', ':').toLower();
+    rssi = static_cast <qint16> (properties.value("RSSI").toInt());
 
     for (auto it = serviceData.begin(); it != serviceData.end(); it++)
     {
         QByteArray data = it.value().toByteArray();
         logDebug(m_debug) << "Device" << address << "service data" << it.key() << "received:" << data.toHex(':');
-        emit dataReceived(address, it.key(), data);
+        emit dataReceived(address, it.key(), data, rssi);
     }
 }
 

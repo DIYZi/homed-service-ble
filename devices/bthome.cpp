@@ -151,7 +151,7 @@ static const QMap <quint8, QString> dimmerList =
 bool BTHome::parseData(const QString &uuid, const QByteArray &data)
 {
     const Endpoint &endpoint = m_endpoints.value(DEFAULT_ENDPOINT);
-    QList <QString> list, names, exposes;
+    QList <QString> list, names;
     QList <QVariant> values;
     qint16 packetId = -1;
     bool event = false, update = false, check = false;
@@ -227,17 +227,9 @@ bool BTHome::parseData(const QString &uuid, const QByteArray &data)
     for (int i = 0; i < list.count(); i++)
         names.append(list.count(list.at(i)) > 1 ? QString("%1_%2").arg(list.at(i)).arg(list.mid(0, i).count(list.at(i)) + 1) : list.at(i));
 
-    for (int i = 0; i < endpoint->exposes().count(); i++)
-        exposes.append(endpoint->exposes().at(i)->name());
-
     for (int i = 0; i < names.count(); i++)
-    {
-        if (exposes.contains(names.at(i)))
-            continue;
-
-        addExpose(names.at(i));
-        update = true;
-    }
+        if (addExpose(names.at(i)))
+            update = true;
 
     if (update)
         emit deviceUpdated(this);

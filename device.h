@@ -35,7 +35,7 @@ class DeviceObject : public AbstractDeviceObject
 public:
 
     DeviceObject(const QString &address, const QString &name, QMap <QString, QVariant> &exposeOptions) :
-        AbstractDeviceObject(name.isEmpty() ? address : name), m_address(address), m_lastSeen(0), m_passive(false), m_exposeOptions(exposeOptions) {}
+        AbstractDeviceObject(name.isEmpty() ? address : name), m_address(address), m_lastSeen(0), m_rssi(0), m_passive(false), m_exposeOptions(exposeOptions) {}
 
     virtual bool parseData(const QString &uuid, const QByteArray &data) = 0;
 
@@ -46,15 +46,19 @@ public:
     inline void setLastSeen(qint64 value) { m_lastSeen = value; }
     inline void updateLastSeen(void) { m_lastSeen = QDateTime::currentSecsSinceEpoch(); }
 
+    inline qint16 rssi(void) { return m_rssi; }
+    inline void setRssi(qint16 value) { m_rssi = value; }
+
     inline bool passive(void) { return m_passive; }
     inline void setPassive(bool value) { m_passive = value; }
 
-    void addExpose(const QString &exposeName);
+    bool addExpose(const QString &exposeName);
 
 protected:
 
     QString m_type, m_address;
     qint64 m_lastSeen;
+    qint16 m_rssi;
     bool m_passive;
 
     QMap <QString, QVariant> &m_exposeOptions;

@@ -32,7 +32,7 @@ private slots:
 
 signals:
 
-    void dataReceived(const QString &address, const QString &uuid, const QByteArray &data);
+    void dataReceived(const QString &address, const QString &uuid, const QByteArray &data, qint16 rssi);
 
 };
 

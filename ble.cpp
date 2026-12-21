@@ -110,7 +110,7 @@ void BLE::timeout(void)
     m_devices->storeDatabase();
 }
 
-void BLE::dataReceived(const QString &address, const QString &uuid, const QByteArray &data)
+void BLE::dataReceived(const QString &address, const QString &uuid, const QByteArray &data, qint16 rssi)
 {
     auto it = m_devices->find(address);
     bool check = false;
@@ -142,10 +142,13 @@ void BLE::dataReceived(const QString &address, const QString &uuid, const QByteA
     if (it == m_devices->end() || !it.value()->active())
         return;
 
+    it.value()->updateLastSeen();
+
+    if (rssi)
+        it.value()->setRssi(rssi);
+
     if (it.value()->parseData(uuid, data))
         m_devices->storeProperties();
-
-    it.value()->updateLastSeen();
 
     if (!check)
         return;

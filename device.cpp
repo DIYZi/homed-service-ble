@@ -5,24 +5,35 @@
 #include "expose.h"
 #include "logger.h"
 
-void DeviceObject::addExpose(const QString &exposeName)
+bool DeviceObject::addExpose(const QString &exposeName)
 {
     const Endpoint &endpoint = m_endpoints.value(DEFAULT_ENDPOINT);
-    QString itemName = exposeName.split('_').value(0);
-    QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
-    Expose expose;
-    int type;
+    bool check = true;
 
-    if (!option.isEmpty())
-        m_options.insert(exposeName, option);
+    for (int i = 0; i < endpoint->exposes().count() && check; i++)
+        if (endpoint->exposes().at(i)->name() == exposeName)
+            check = false;
 
-    type = QMetaType::type(QString(ExposeObject::special().contains(itemName) ? itemName : option.value("type").toString()).append("Expose").toUtf8());
+    if (check)
+    {
+        QString itemName = exposeName.split('_').value(0);
+        QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
+        Expose expose;
+        int type;
 
-    expose = Expose(type ? reinterpret_cast <ExposeObject*> (QMetaType::create(type)) : new ExposeObject(exposeName));
-    expose->setName(exposeName);
-    expose->setParent(endpoint.data());
+        if (!option.isEmpty())
+            m_options.insert(exposeName, option);
 
-    endpoint->exposes().append(expose);
+        type = QMetaType::type(QString(ExposeObject::special().contains(itemName) ? itemName : option.value("type").toString()).append("Expose").toUtf8());
+
+        expose = Expose(type ? reinterpret_cast <ExposeObject*> (QMetaType::create(type)) : new ExposeObject(exposeName));
+        expose->setName(exposeName);
+        expose->setParent(endpoint.data());
+
+        endpoint->exposes().insert(endpoint->exposes().count() - 1, expose);
+    }
+
+    return check;
 }
 
 DeviceList::DeviceList(QSettings *config, QObject *parent) : QObject(parent), m_databaseTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_deviceTypes(QMetaEnum::fromType <DeviceType> ()), m_propertiesTime(0), m_sync(false), m_permitJoin(false)
@@ -103,7 +114,13 @@ Device DeviceList::create(DeviceType type, const QString &address, const QString
     if (!device.isNull())
     {
         Endpoint endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
+        Expose rssi(new SensorObject("rssi"));
+
+        rssi->setParent(endpoint.data());
+        endpoint->exposes().append(rssi);
+
         device->endpoints().insert(endpoint->id(), endpoint);
+        device->options().insert("rssi", QMap <QString, QVariant> {{"type", "sensor"}, {"class", "signal_strength"}, {"state", "measurement"}, {"unit", "dBm"}});
     }
 
     return device;
@@ -139,6 +156,7 @@ void DeviceList::unserializeDevices(const QJsonArray &devices)
             device->setDiscovery(json.value("discovery").toBool());
             device->setCloud(json.value("cloud").toBool());
             device->setLastSeen(json.value("lastSeen").toInt());
+            device->setRssi(static_cast <qint16> (json.value("rssi").toInt()));
             device->setPassive(json.value("passive").toBool());
 
             for (auto it = exposes.begin(); it != exposes.end(); it++)
@@ -185,7 +203,14 @@ QJsonArray DeviceList::serializeDevices(void)
         QJsonArray exposes;
 
         for (int i = 0; i < endpoint->exposes().count(); i++)
-            exposes.append(endpoint->exposes().at(i)->name());
+        {
+            const Expose &expose = endpoint->exposes().at(i);
+
+            if (expose->name() == "rssi")
+                continue;
+
+            exposes.append(expose->name());
+        }
 
         json.insert("active", device->active());
         json.insert("discovery", device->discovery());
@@ -193,6 +218,9 @@ QJsonArray DeviceList::serializeDevices(void)
 
         if (device->lastSeen())
             json.insert("lastSeen", device->lastSeen());
+
+        if (device->rssi())
+            json.insert("rssi", device->rssi());
 
         if (device->passive())
             json.insert("passive", true);
