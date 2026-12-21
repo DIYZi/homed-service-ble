@@ -1,0 +1,10 @@
+variables:
+  NAME: homed-ble
+  PACKAGE_EXTRA: mkdir -p deploy/data/opt/homed-ble
+  DOCKER_EXTRA: >
+    mkdir deploy/docker/share;
+    cp -r ../homed-common/deploy/data/usr/share/homed-common deploy/docker/share/homed-common
+
+include:
+- project: 'homed/services/homed-common'
+  file: '.gitlab-ci/pipeline.yml'

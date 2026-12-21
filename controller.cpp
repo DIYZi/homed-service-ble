@@ -2,7 +2,7 @@
 #include "logger.h"
 #include "parser.h"
 
-Controller::Controller(const QString &configFile) : HOMEd(SERVICE_VERSION, configFile), m_deviceDataTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_ble(new BLE(getConfig(), this)), m_commands(QMetaEnum::fromType <Command> ())
+Controller::Controller(const QString &configFile) : HOMEd(SERVICE_VERSION, configFile, true), m_deviceDataTimer(new QTimer(this)), m_propertiesTimer(new QTimer(this)), m_ble(new BLE(getConfig(), this)), m_commands(QMetaEnum::fromType <Command> ())
 {
     m_haPrefix = getConfig()->value("homeassistant/prefix", "homeassistant").toString();
     m_haStatus = getConfig()->value("homeassistant/status", "homeassistant/status").toString();

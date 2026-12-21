@@ -32,7 +32,7 @@ void Adapter::startDiscovery(void)
 
 void Adapter::parseProperties(const QString &path, const PropertyList &properties)
 {
-    PropertyList serviceData = qdbus_cast <PropertyList> (properties.value("ServiceData"));
+    PropertyList serviceData = qdbus_cast <PropertyList> (properties.value("ServiceData")); // TODO: parse RSSI and publish it like linkQuality in zigbee
     QString address;
 
     if (!path.startsWith(QString("%1/").arg(m_path)) || serviceData.isEmpty())
