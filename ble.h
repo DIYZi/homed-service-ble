@@ -44,6 +44,7 @@ private:
 
     QMetaEnum m_events;
     quint16 m_timeout;
+    qint16 m_rssi;
 
 private slots:
 

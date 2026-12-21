@@ -8,11 +8,13 @@
 bool DeviceObject::addExpose(const QString &exposeName)
 {
     const Endpoint &endpoint = m_endpoints.value(DEFAULT_ENDPOINT);
-    bool check = true;
+    int index = 0;
+    bool check;
 
-    for (int i = 0; i < endpoint->exposes().count() && check; i++)
-        if (endpoint->exposes().at(i)->name() == exposeName)
-            check = false;
+    while (index < endpoint->exposes().count() - 1 && endpoint->exposes().at(index)->name() < exposeName)
+        index++;
+
+    check = endpoint->exposes().at(index)->name() != exposeName;
 
     if (check)
     {
@@ -30,7 +32,7 @@ bool DeviceObject::addExpose(const QString &exposeName)
         expose->setName(exposeName);
         expose->setParent(endpoint.data());
 
-        endpoint->exposes().insert(endpoint->exposes().count() - 1, expose);
+        endpoint->exposes().insert(index, expose);
     }
 
     return check;

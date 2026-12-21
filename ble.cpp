@@ -4,6 +4,7 @@
 BLE::BLE(QSettings *config, QObject *parent) : QObject(parent), m_timer(new QTimer(this)), m_adapter(new Adapter(config, this)), m_devices(new DeviceList(config, parent)), m_events(QMetaEnum::fromType <Event> ())
 {
     m_timeout = static_cast <quint16> (config->value("ble/join", 10).toInt());
+    m_rssi = static_cast <qint16> (config->value("ble/rssi", 0).toInt());
 
     connect(m_timer, &QTimer::timeout, this, &BLE::timeout);
     connect(m_adapter, &Adapter::dataReceived, this, &BLE::dataReceived);
@@ -115,7 +116,7 @@ void BLE::dataReceived(const QString &address, const QString &uuid, const QByteA
     auto it = m_devices->find(address);
     bool check = false;
 
-    if (it == m_devices->end() && m_devices->permitJoin())
+    if (it == m_devices->end() && m_devices->permitJoin() && (!m_rssi || (rssi && rssi >= m_rssi)))
     {
         QList <QString> list = {SERVICE_UUID_BTHOME, SERVICE_UUID_MISCALE};
         Device device;
