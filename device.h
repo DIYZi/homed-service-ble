@@ -6,7 +6,8 @@
 #define STORE_PROPERTIES_DELAY      1000
 #define STORE_PROPERTIES_INTERVAL   60000
 
-#define BTHOME_UUID                 "0000fcd2-0000-1000-8000-00805f9b34fb"
+#define SERVICE_UUID_BTHOME         "0000fcd2-0000-1000-8000-00805f9b34fb"
+#define SERVICE_UUID_MISCALE        "0000181d-0000-1000-8000-00805f9b34fb"
 
 #include <QMetaEnum>
 #include "endpoint.h"
@@ -73,7 +74,8 @@ public:
 
     enum class DeviceType
     {
-        bthome
+        bthome,
+        miscale
     };
 
     DeviceList(QSettings *config, QObject *parent);

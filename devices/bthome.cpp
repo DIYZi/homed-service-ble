@@ -157,7 +157,7 @@ bool BTHome::parseData(const QString &uuid, const QByteArray &data)
     bool event = false, update = false, check = false;
     int offset = 1;
 
-    if (uuid != BTHOME_UUID || data.isEmpty() || (data.at(0) & 0xE1) != 0x40)
+    if (uuid != SERVICE_UUID_BTHOME || data.isEmpty() || (data.at(0) & 0xE1) != 0x40)
         return false;
 
     while (offset < data.length())

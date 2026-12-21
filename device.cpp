@@ -1,4 +1,5 @@
 #include "devices/bthome.h"
+#include "devices/miscale.h"
 #include "controller.h"
 #include "device.h"
 #include "expose.h"
@@ -11,11 +12,6 @@ void DeviceObject::addExpose(const QString &exposeName)
     QMap <QString, QVariant> option = m_exposeOptions.value(itemName).toMap();
     Expose expose;
     int type;
-
-    if (m_options.contains(exposeName))
-        option.insert(m_options.value(exposeName).toMap());
-    else if (m_options.contains(itemName))
-        option.insert(m_options.value(itemName).toMap());
 
     if (!option.isEmpty())
         m_options.insert(exposeName, option);
@@ -100,6 +96,7 @@ Device DeviceList::create(DeviceType type, const QString &address, const QString
     switch (type)
     {
         case DeviceType::bthome: device = Device(new BTHome(address, name, m_exposeOptions)); break;
+        case DeviceType::miscale: device = Device(new MiScale(address, name, m_exposeOptions)); break;
         default: break;
     }
 
@@ -143,7 +140,6 @@ void DeviceList::unserializeDevices(const QJsonArray &devices)
             device->setCloud(json.value("cloud").toBool());
             device->setLastSeen(json.value("lastSeen").toInt());
             device->setPassive(json.value("passive").toBool());
-            device->options() = json.value("options").toObject().toVariantMap();
 
             for (auto it = exposes.begin(); it != exposes.end(); it++)
                 device->addExpose(it->toString());
@@ -185,35 +181,8 @@ QJsonArray DeviceList::serializeDevices(void)
     {
         const Device &device = it.value();
         const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
-        QJsonObject json = {{"address", device->address()}, {"type", device->type()}}, options;
+        QJsonObject json = {{"address", device->address()}, {"type", device->type()}};
         QJsonArray exposes;
-
-        for (auto it = device->options().begin(); it != device->options().end(); it++)
-        {
-            QString expose = it.key().split('_').value(0);
-            QMap <QString, QVariant> option, map;
-            QJsonObject data;
-
-            if (it.value().type() != QVariant::Map)
-            {
-                options.insert(it.key(), QJsonValue::fromVariant(it.value()));
-                continue;
-            }
-
-            option = m_exposeOptions.value(expose).toMap();
-            map = it.value().toMap();
-
-            for (auto it = option.begin(); it != option.end(); it++)
-                if (map.value(it.key()) == it.value())
-                    map.remove(it.key());
-
-            data = QJsonObject::fromVariantMap(map);
-
-            if (map.isEmpty() || (it.key().contains('_') && options.value(expose) == data))
-                continue;
-
-            options.insert(it.key(), data);
-        }
 
         for (int i = 0; i < endpoint->exposes().count(); i++)
             exposes.append(endpoint->exposes().at(i)->name());
@@ -236,9 +205,6 @@ QJsonArray DeviceList::serializeDevices(void)
 
         if (!exposes.isEmpty())
             json.insert("exposes", exposes);
-
-        if (!options.isEmpty())
-            json.insert("options", options);
 
         array.append(json);
     }
