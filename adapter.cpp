@@ -23,7 +23,9 @@ void Adapter::startDiscovery(void)
 
     if (reply.type() == QDBusMessage::ErrorMessage)
     {
-        logWarning << "Adapter" << m_path << "discovery start failed:" << reply.errorMessage();
+        if (reply.errorName() != "org.bluez.Error.InProgress")
+            logWarning << "Adapter" << m_path << "discovery start failed:" << reply.errorMessage();
+
         return;
     }
 
