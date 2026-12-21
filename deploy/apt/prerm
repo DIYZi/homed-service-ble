@@ -1,0 +1,6 @@
+#!/bin/bash
+
+systemctl stop homed-ble.service
+systemctl disable homed-ble.service
+
+exit 0

@@ -1,0 +1,8 @@
+Package: homed-ble
+Version:
+Architecture:
+Maintainer: u236 <mail@u236.org>
+Depends: bluez-daemon, homed-common, homed-qt
+Section: misc
+Priority: standard
+Description: HOMEd BLE Service

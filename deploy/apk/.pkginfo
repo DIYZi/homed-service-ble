@@ -1,0 +1,4 @@
+name = homed-ble
+description = HOMEd BLE Service
+maintainer = u236 <mail@u236.org>
+depends = bluez-daemon homed-common homed-qt
