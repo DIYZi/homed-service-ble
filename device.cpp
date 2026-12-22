@@ -123,10 +123,39 @@ Device DeviceList::create(DeviceType type, const QString &address, const QString
 
         case DeviceType::mibeacon:
         {
-            QString key = m_config->value(QString("mibeacon/%1").arg(address.toLower())).toString();
+            QString raw = m_config->value(QString("mibeacon/%1").arg(address.toLower())).toString(), value = raw.toLower(), hex;
+            QByteArray key;
+            int bindPos = value.indexOf("bind");
 
-            key.remove(':');
-            device = Device(new MiBeacon(address, name, m_exposeOptions, QByteArray::fromHex(key.toLatin1())));
+            // Accept plain 16-byte hex (with optional separators) or pasted Mi Home text
+            // like "Mi Token: ... / Mi Bind Key: ..."; only Bind Key is used for MiBeacon.
+            if (bindPos >= 0)
+            {
+                int colon = value.indexOf(':', bindPos);
+                QString part = colon >= 0 ? value.mid(colon + 1) : value.mid(bindPos);
+
+                for (const QChar &c : part)
+                {
+                    if (c.isDigit() || (c >= 'a' && c <= 'f'))
+                    {
+                        hex.append(c);
+
+                        if (hex.length() == 32)
+                            break;
+                    }
+                }
+            }
+            else
+            {
+                for (const QChar &c : value)
+                    if (c.isDigit() || (c >= 'a' && c <= 'f'))
+                        hex.append(c);
+            }
+
+            if (hex.length() >= 32)
+                key = QByteArray::fromHex(hex.left(32).toLatin1());
+
+            device = Device(new MiBeacon(address, name, m_exposeOptions, key));
             break;
         }
 
